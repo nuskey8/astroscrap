@@ -24,6 +24,11 @@ test("note URLs keep commas compatible with Astro routes", () => {
   expect(noteUrl("Hello, World!", "/astroscrap/")).toBe("/astroscrap/Hello,_World!/");
 });
 
+test("note URLs keep path-safe reserved characters compatible with Astro routes", () => {
+  expect(noteUrl("Hello: World!")).toBe("/Hello:_World!/");
+  expect(noteUrl("a@b&c+d;e=f$g")).toBe("/a@b&c+d;e=f$g/");
+});
+
 test("links to missing notes with slashes keep the title and use a single URL segment", async () => {
   const renderer = await unified({
     remarkPlugins: [[remarkNoteLinks, { root, noteSlug, noteUrl }]],

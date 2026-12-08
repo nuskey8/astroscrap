@@ -11,7 +11,7 @@ export function normalizeBase(base: string): string {
 }
 
 export const noteUrl = (id: string, base = "/") =>
-  `${normalizeBase(base)}${encodeURIComponent(noteSlug(id)).replace(/%2C/gi, ",")}/`;
+  `${normalizeBase(base)}${encodeURIComponent(noteSlug(id)).replace(/%(?:24|26|2B|2C|3A|3B|3D|40)/gi, decodeURIComponent)}/`;
 
 export function resolveProjectPath(path: string | URL, root: URL): string {
   if (path instanceof URL) return fileURLToPath(path);

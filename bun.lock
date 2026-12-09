@@ -23,7 +23,7 @@
     },
     "packages/astroscrap": {
       "name": "astroscrap",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "dependencies": {
         "@astrojs/markdown-remark": "^7.3.9",
         "@astroscrap/cosense-parser": "^0.1.1",

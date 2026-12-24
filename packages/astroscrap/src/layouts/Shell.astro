@@ -6,7 +6,6 @@ import Icon from '../components/Icon.astro';
 import ThemeInit from '../components/ThemeInit.astro';
 import Favicon from '../components/Favicon.astro';
 import '../styles/global.css';
-import 'katex/dist/katex.min.css';
 import { normalizeBase } from '../lib/paths';
 import site, { Footer, HeaderItems, Title } from 'virtual:scrap-config';
 interface Props {
@@ -125,42 +124,6 @@ const imageUrl = new URL(`${base}og-image.png`, Astro.site ?? Astro.url).href;
       });
     </script>
     <script src="../lib/suggestions.ts"></script>
-    <script src="../lib/cards-client.ts"></script>
-    <script>
-      import { toCsv } from '../lib/csv';
-
-      document.querySelectorAll<HTMLButtonElement>('.cosense-copy').forEach((button) => {
-        let reset: ReturnType<typeof setTimeout>;
-        button.addEventListener('click', async () => {
-          const figure = button.closest('figure');
-          const code = figure?.querySelector('pre code')?.textContent;
-          const status = figure?.querySelector('.cosense-copy-status');
-          if (code === undefined || !status) return;
-          try {
-            await navigator.clipboard.writeText(code);
-            status.textContent = 'Code copied.';
-            button.dataset.copied = '';
-            clearTimeout(reset);
-            reset = setTimeout(() => { delete button.dataset.copied; }, 2000);
-          } catch {
-            delete button.dataset.copied;
-            status.textContent = 'Could not copy code.';
-          }
-        });
-      });
-      document.querySelectorAll<HTMLButtonElement>('.cosense-download').forEach((button) => {
-        button.addEventListener('click', () => {
-          const rows = [...(button.closest('figure')?.querySelectorAll('tr') ?? [])]
-            .map((row) => [...row.querySelectorAll('td')].map((cell) => cell.innerText));
-          const url = URL.createObjectURL(new Blob(['\ufeff', toCsv(rows)], { type: 'text/csv;charset=utf-8' }));
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = `${button.dataset.name?.replace(/\.csv$/i, '') || 'table'}.csv`;
-          link.click();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-        });
-      });
-    </script>
     {site.footer !== false && <footer class="footer"><div>{Footer ? <Footer /> : site.footer !== null ? site.footer : <>Built with <a href="https://github.com/nuskey8/astroscrap">Astroscrap</a></>}</div></footer>}
   </body>
 </html>

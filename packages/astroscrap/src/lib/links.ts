@@ -1,9 +1,10 @@
-import { readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import type { RemarkPlugin } from "@astrojs/markdown-remark";
 import type { Definition, Html, Link, LinkReference, Paragraph, Root, Text } from "mdast";
 import { CircleAlert, Info, Lightbulb, ShieldAlert, TriangleAlert, type IconNode } from "lucide";
 import { EXIT, SKIP, visit } from "unist-util-visit";
+import { parseNoteFrontmatter } from "./frontmatter";
 import { youTubeVideoId, videoFile } from "./video";
 import { normalizeBase } from "./paths";
 
@@ -135,12 +136,15 @@ function markMissingLink(node: Link | LinkReference) {
 function canonicalizeNoteLinks(
   tree: Root,
   noteIds: ReadonlyMap<string, string>,
+  slugsById: ReadonlyMap<string, string>,
   noteSlug: (id: string) => string,
   noteUrl: (id: string) => string,
 ): Set<string> {
   const targets = new Set<string>();
   const missingIds = new Map<string, string>();
-  const idsBySlug = new Map([...noteIds.values()].map((id) => [noteSlug(id).toLowerCase(), id]));
+  const idsBySlug = new Map(
+    [...new Set(noteIds.values())].map((id) => [noteSlug(slugsById.get(id) ?? id).toLowerCase(), id]),
+  );
   const canonicalUrl = (url: string) =>
     url.replace(LINK_PATH, (original: string, encoded: string, suffix: string) => {
       try {
@@ -150,8 +154,9 @@ function canonicalizeNoteLinks(
         const resolved = noteIds.get(key) ?? idsBySlug.get(key);
         if (!resolved && !missingIds.has(key)) missingIds.set(key, id);
         const target = resolved ?? missingIds.get(key)!;
-        idsBySlug.set(noteSlug(target).toLowerCase(), target);
-        return noteUrl(target).replace(/\/$/, "") + suffix;
+        const targetSlug = slugsById.get(target) ?? target;
+        idsBySlug.set(noteSlug(targetSlug).toLowerCase(), target);
+        return noteUrl(targetSlug).replace(/\/$/, "") + suffix;
       } catch {
         return original;
       }
@@ -225,16 +230,34 @@ function extractNotePreview(tree: Root): NotePreview {
   return preview;
 }
 
-function readNoteIds(root?: string, baseDir = "./scraps"): Map<string, string> {
+function readNoteMeta(root?: string, baseDir = "./scraps"): {
+  noteIds: Map<string, string>;
+  slugsById: Map<string, string>;
+} {
   const scraps = resolve(root ?? process.cwd(), baseDir);
-  return new Map(
-    readdirSync(scraps)
-      .filter((name) => /\.(md|sb|scb)$/.test(name))
-      .map((name) => {
-        const id = name.replace(/\.(md|sb|scb)$/, "");
-        return [id.toLowerCase(), id] as const;
-      }),
-  );
+  const noteIds = new Map<string, string>();
+  const slugsById = new Map<string, string>();
+  const titles: [string, string][] = [];
+
+  for (const name of readdirSync(scraps)) {
+    if (!/\.(md|sb|scb)$/.test(name)) continue;
+    const id = name.replace(/\.(md|sb|scb)$/, "");
+    noteIds.set(id.toLowerCase(), id);
+    if (!name.endsWith(".md")) continue;
+
+    const { title, slug } = parseNoteFrontmatter(readFileSync(resolve(scraps, name), "utf8"));
+    if (slug) {
+      const normalized = slug.trim().replace(/^\/+|\/+$/g, "");
+      if (normalized) slugsById.set(id, normalized);
+    }
+    if (title) titles.push([title.toLowerCase(), id]);
+  }
+
+  for (const [titleKey, id] of titles) {
+    if (!noteIds.has(titleKey)) noteIds.set(titleKey, id);
+  }
+
+  return { noteIds, slugsById };
 }
 
 export interface RemarkNoteLinksOptions {
@@ -247,7 +270,7 @@ export interface RemarkNoteLinksOptions {
 
 const remarkNoteLinks: RemarkPlugin<[RemarkNoteLinksOptions?]> = (options = {}) => {
   return (tree, file) => {
-    const noteIds = readNoteIds(options.root, options.baseDir);
+    const { noteIds, slugsById } = readNoteMeta(options.root, options.baseDir);
     const base = normalizeBase(options.base ?? "/");
 
     transformAlerts(tree);
@@ -256,6 +279,7 @@ const remarkNoteLinks: RemarkPlugin<[RemarkNoteLinksOptions?]> = (options = {}) 
     const targets = canonicalizeNoteLinks(
       tree,
       noteIds,
+      slugsById,
       options.noteSlug ?? ((id) => id),
       options.noteUrl ?? ((id) => `/${encodeURIComponent(id)}/`),
     );

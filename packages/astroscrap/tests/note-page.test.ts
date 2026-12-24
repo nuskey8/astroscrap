@@ -31,3 +31,29 @@ test("related page props resolve note entries and group indirect links by hub", 
     "/astroscrap/b/",
   );
 });
+
+test("related page props use frontmatter title and slug for indirect hubs", () => {
+  const graph = buildRelatedNotes([
+    { id: "a", targets: ["b"] },
+    { id: "b", targets: ["c"] },
+    { id: "c", targets: [] },
+  ]);
+  const notesById = new Map([
+    ["a", { id: "a", data: {} }],
+    ["b", { id: "b", data: { title: "C#", slug: "c-sharp" } }],
+    ["c", { id: "c", data: {} }],
+  ]);
+
+  expect(buildRelatedNoteProps(graph, notesById, "a")).toEqual({
+    directNotes: [{ id: "b", data: { title: "C#", slug: "c-sharp" } }],
+    missingNotes: [],
+    indirectGroups: [
+      {
+        title: "C#",
+        href: "/c-sharp/",
+        missing: false,
+        notes: [{ id: "c", data: {} }],
+      },
+    ],
+  });
+});

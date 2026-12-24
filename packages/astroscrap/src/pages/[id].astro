@@ -5,7 +5,7 @@ import 'katex/dist/katex.min.css';
 import Icon from '../components/Icon.astro';
 import NoteCard from '../components/NoteCard.astro';
 import Shell from '../layouts/Shell.astro';
-import { normalizeBase, noteSlug, noteUrl } from '../lib/paths';
+import { normalizeBase, notePageSlug, noteSlug, noteTitle, noteUrl } from '../lib/paths';
 import { buildRelatedNoteProps } from '../lib/note-page';
 import { getNotes } from '../lib/notes';
 import { buildRelatedNotes } from '../lib/related';
@@ -19,8 +19,8 @@ export async function getStaticPaths() {
   const allNotes = await getNotes();
   const notes = allNotes.filter((note) => import.meta.env.DEV || isPublishedNote(note));
   const hiddenIds = new Set(allNotes.filter((note) => !isPublicNote(note)).map((note) => note.id));
-  const reserved = notes.find((note) => note.id.toLowerCase() === '404');
-  if (reserved) throw new Error(`Scrap filename "${reserved.id}" conflicts with a reserved URL.`);
+  const reserved = notes.find((note) => notePageSlug(note).toLowerCase() === '404');
+  if (reserved) throw new Error(`Scrap "${reserved.id}" conflicts with a reserved URL.`);
 
   const entries = await Promise.all(notes.map(async (note) => {
     const rendered = await render(note);
@@ -31,7 +31,13 @@ export async function getStaticPaths() {
   const targets = new Set(entries.flatMap(({ targets }) => targets));
   const missing = [...targets].filter((id) => !notesById.has(id));
   const slugs = new Map<string, string>();
-  for (const id of [...allNotes.map((note) => note.id), ...missing]) {
+  for (const entry of allNotes) {
+    const slug = notePageSlug(entry).toLowerCase();
+    const previous = slugs.get(slug);
+    if (previous && previous !== entry.id) throw new Error(`Scrap filenames "${previous}" and "${entry.id}" have the same URL.`);
+    slugs.set(slug, entry.id);
+  }
+  for (const id of missing) {
     const slug = noteSlug(id).toLowerCase();
     const previous = slugs.get(slug);
     if (previous && previous !== id) throw new Error(`Scrap filenames "${previous}" and "${id}" have the same URL.`);
@@ -46,7 +52,7 @@ export async function getStaticPaths() {
 
   return [
     ...entries.map(({ note, rendered }) => ({
-      params: { id: noteSlug(note.id) },
+      params: { id: notePageSlug(note) },
       props: {
         note,
         Content: rendered.Content,
@@ -67,7 +73,7 @@ export async function getStaticPaths() {
 }
 
 const { note, missingTitle, Content, directNotes, missingNotes, indirectGroups } = Astro.props;
-const title = note?.id ?? missingTitle;
+const title = note ? noteTitle(note) : missingTitle;
 const visibility = note?.data.visibility;
 const visibilityNotice = visibility === 'unlisted'
   ? { icon: EyeOff, title: 'Unlisted', description: 'This note is hidden from the index, search, and related notes. Anyone with its URL can view it.' }

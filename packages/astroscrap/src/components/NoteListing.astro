@@ -19,9 +19,7 @@ const next = page * PAGE_SIZE < notes.length ? `${base}_astroscrap/notes/${page 
   <h1 id="notes-title" class="sr-only">Notes</h1>
   <NoteGrid>
     {notes.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((note) => <NoteCard note={note} index />)}
-    {page === 1 && next && <noscript>{notes.slice(PAGE_SIZE).map((note) => <NoteCard note={note} index />)}</noscript>}
   </NoteGrid>
-  {page === 1 && next && <noscript><style is:global>.next-notes { display: none; }</style></noscript>}
   {next && <p class="next-notes"><span role="status" hidden><span class="spinner"><Icon icon={LoaderCircle} /></span><span class="sr-only">Loading notes…</span></span><a href={next}>Continue to the next page</a></p>}
 </section>
 <script>

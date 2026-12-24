@@ -7,6 +7,8 @@ const visibilitySet: ReadonlySet<string> = new Set(NOTE_VISIBILITIES);
 export interface NoteMeta {
   visibility?: string;
   pinned?: boolean;
+  title?: string;
+  slug?: string;
 }
 
 interface NoteLike {

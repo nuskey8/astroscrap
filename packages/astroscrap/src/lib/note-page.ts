@@ -1,5 +1,6 @@
-import { noteUrl } from "./paths";
+import { notePageUrl, noteTitle, noteUrl } from "./paths";
 import type { RelatedNoteGraph } from "./related";
+import type { NoteMeta } from "./visibility";
 
 export interface IndirectNoteGroup<Note> {
   title: string;
@@ -14,7 +15,7 @@ export interface RelatedNoteProps<Note> {
   indirectGroups: IndirectNoteGroup<Note>[];
 }
 
-export function buildRelatedNoteProps<Note extends { id: string }>(
+export function buildRelatedNoteProps<Note extends { id: string; data?: NoteMeta }>(
   graph: RelatedNoteGraph,
   notesById: ReadonlyMap<string, Note>,
   id: string,
@@ -29,8 +30,8 @@ export function buildRelatedNoteProps<Note extends { id: string }>(
       const key = via.slice(via.indexOf(":") + 1);
       const entry = notesById.get(key);
       return {
-        title: entry?.id ?? key,
-        href: noteUrl(key, base),
+        title: entry ? noteTitle(entry) : key,
+        href: entry ? notePageUrl(entry, base) : noteUrl(key, base),
         missing: !entry,
         notes: ids.flatMap((target) => notesById.get(target) ?? []),
       };

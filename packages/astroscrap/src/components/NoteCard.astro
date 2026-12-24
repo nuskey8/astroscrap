@@ -2,7 +2,7 @@
 import type { ImageMetadata } from 'astro';
 import { getImage } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
-import { normalizeBase, noteUrl } from '../lib/paths';
+import { normalizeBase, notePageUrl, noteTitle } from '../lib/paths';
 import type { NotePreview } from '../parser-types';
 import { isPinnedNote } from '../lib/visibility';
 import { Pin, EyeOff, LockKeyhole } from 'lucide';
@@ -34,7 +34,7 @@ const status = import.meta.env.DEV && note.data.visibility === 'private'
     : isPinnedNote(note)
       ? { icon: Pin, label: 'Pinned' }
       : undefined;
-const title = note.id;
+const title = noteTitle(note);
 const frontmatter = note.rendered?.metadata?.frontmatter as { notePreview?: NotePreview } | undefined;
 const preview = frontmatter?.notePreview;
 const image = preview?.image;
@@ -68,7 +68,7 @@ if (thumbnail && !/^(?:\/|https?:\/\/)/i.test(thumbnail)) {
 const excerpt = preview?.excerpt;
 ---
 <li class="note-card">
-  <a href={noteUrl(note.id, base)} data-astro-prefetch="hover">
+  <a href={notePageUrl(note, base)} data-astro-prefetch="hover">
     {index ? <div class="card-heading">{status && <span class="pin" aria-label={status.label}><Icon icon={status.icon} /></span>}<h2>{title}</h2></div> : <h3>{title}</h3>}
     {preview?.video ? (
       videoFile(preview.video) ? <video class="note-thumbnail" src={preview.video} preload="metadata" muted></video> : <img class="note-thumbnail" src={preview.video} alt="" loading="lazy" decoding="async" />

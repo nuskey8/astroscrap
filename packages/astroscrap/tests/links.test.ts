@@ -161,3 +161,23 @@ test("card previews use the first image or video in document order", async () =>
   );
   expect(videoFirst.metadata.frontmatter.notePreview.image).toBeUndefined();
 });
+
+test("note links resolve frontmatter slug and title", async () => {
+  mkdirSync(join(root, "frontmatter-notes"));
+  writeFileSync(
+    join(root, "frontmatter-notes", "c-sharp.md"),
+    '---\ntitle: "C#"\nslug: c-sharp\n---\n\nC# note',
+  );
+  writeFileSync(
+    join(root, "frontmatter-notes", "Hash.md"),
+    '---\ntitle: "#hello"\nslug: /hash-hello/\n---\n\nHash note',
+  );
+  const renderer = await unified({
+    remarkPlugins: [[remarkNoteLinks, { root, noteSlug, noteUrl, baseDir: "frontmatter-notes" }]],
+  }).createRenderer({});
+  const { code, metadata } = await renderer.render("[[C#]] [[#hello]] [[Hash]]");
+  expect(code).toContain('<a href="/c-sharp/">C#</a>');
+  expect(code).toContain('<a href="/hash-hello/">#hello</a>');
+  expect(code).toContain('<a href="/hash-hello/">Hash</a>');
+  expect(metadata.frontmatter.noteTargets).toEqual(["c-sharp", "Hash"]);
+});

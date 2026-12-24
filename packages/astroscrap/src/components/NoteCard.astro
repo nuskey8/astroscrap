@@ -1,4 +1,6 @@
 ---
+import type { ImageMetadata } from 'astro';
+import { getImage } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 import { normalizeBase, noteUrl } from '../lib/paths';
 import type { NotePreview } from '../parser-types';
@@ -13,11 +15,16 @@ interface Props {
   distance?: 1 | 2;
 }
 
-const assets = import.meta.glob<string>(['/**/*.{avif,gif,jpeg,jpg,png,svg,webp}', '!/node_modules/**', '!/dist/**', '!/public/**'], {
-  eager: true,
-  import: 'default',
-  query: '?url',
-});
+const THUMBNAIL_WIDTH = 400;
+
+const rasterAssets = import.meta.glob<ImageMetadata>(
+  ['/**/*.{avif,jpeg,jpg,png,webp}', '!/node_modules/**', '!/dist/**', '!/public/**'],
+  { eager: true, import: 'default' },
+);
+const rawAssets = import.meta.glob<string>(
+  ['/**/*.{gif,svg}', '!/node_modules/**', '!/dist/**', '!/public/**'],
+  { eager: true, import: 'default', query: '?url' },
+);
 const { note, index = false, distance } = Astro.props;
 const base = normalizeBase(import.meta.env.BASE_URL);
 const status = import.meta.env.DEV && note.data.visibility === 'private'
@@ -32,10 +39,28 @@ const frontmatter = note.rendered?.metadata?.frontmatter as { notePreview?: Note
 const preview = frontmatter?.notePreview;
 const image = preview?.image;
 let thumbnail = image?.src;
+let thumbnailWidth: number | undefined;
+let thumbnailHeight: number | undefined;
 if (thumbnail && !/^(?:\/|https?:\/\/)/i.test(thumbnail)) {
   try {
-    const pathname = new URL(thumbnail, new URL(`/${note.filePath}`, Astro.url)).pathname;
-    thumbnail = assets[decodeURI(pathname)];
+    const pathname = decodeURI(new URL(thumbnail, new URL(`/${note.filePath}`, Astro.url)).pathname);
+    const raster = rasterAssets[pathname];
+    if (raster) {
+      try {
+        const optimized = await getImage({
+          src: raster,
+          width: Math.min(raster.width, THUMBNAIL_WIDTH),
+          format: 'webp',
+        });
+        thumbnail = optimized.src;
+        thumbnailWidth = Number(optimized.attributes.width) || undefined;
+        thumbnailHeight = Number(optimized.attributes.height) || undefined;
+      } catch {
+        thumbnail = raster.src;
+      }
+    } else {
+      thumbnail = rawAssets[pathname];
+    }
   } catch {
     thumbnail = undefined;
   }
@@ -48,13 +73,13 @@ const excerpt = preview?.excerpt;
     {preview?.video ? (
       videoFile(preview.video) ? <video class="note-thumbnail" src={preview.video} preload="metadata" muted></video> : <img class="note-thumbnail" src={preview.video} alt="" loading="lazy" decoding="async" />
     ) : thumbnail && image ? (
-      <img class="note-thumbnail" src={thumbnail} alt={image.alt} loading="lazy" decoding="async" />
+      <img class="note-thumbnail" src={thumbnail} alt={image.alt} width={thumbnailWidth} height={thumbnailHeight} loading="lazy" decoding="async" />
     ) : excerpt && <p>{excerpt}</p>}
     {distance && <span class="sr-only">{distance === 1 ? 'Directly linked note' : 'Indirectly linked note'}</span>}
   </a>
 </li>
 <style>
-  .note-card { position: relative; aspect-ratio: 1; min-width: 0; content-visibility: auto; }
+  .note-card { position: relative; aspect-ratio: 1; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 200px; }
   .note-card > a { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; padding: 18px; border: 1px solid var(--astroscrap-color-border); border-radius: var(--astroscrap-border-radius); text-decoration: none; overflow-wrap: anywhere; }
   .note-card :is(h2, h3, p) { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
   .note-card :is(h2, h3) { margin: 0; font-size: var(--astroscrap-font-size-base); line-height: 1.6; font-weight: 700; -webkit-line-clamp: 2; }

@@ -173,9 +173,7 @@ test("note links resolve frontmatter slug and title", async () => {
     '---\ntitle: "#hello"\nslug: /hash-hello/\n---\n\nHash note',
   );
   const renderer = await unified({
-    remarkPlugins: [
-      [remarkNoteLinks, { root, noteSlug, noteUrl, baseDir: "frontmatter-notes" }],
-    ],
+    remarkPlugins: [[remarkNoteLinks, { root, noteSlug, noteUrl, baseDir: "frontmatter-notes" }]],
   }).createRenderer({});
   const { code, metadata } = await renderer.render("[[C#]] [[#hello]] [[Hash]]");
   expect(code).toContain('<a href="/c-sharp/">C#</a>');

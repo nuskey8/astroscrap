@@ -6,10 +6,12 @@ function parseYamlScalar(raw: string): string | undefined {
   if (!trimmed) return undefined;
 
   if (trimmed.startsWith('"') && trimmed.endsWith('"') && trimmed.length >= 2) {
-    return trimmed
-      .slice(1, -1)
-      .replace(/\\(["\\])/g, "$1")
-      .trim() || undefined;
+    return (
+      trimmed
+        .slice(1, -1)
+        .replace(/\\(["\\])/g, "$1")
+        .trim() || undefined
+    );
   }
 
   if (trimmed.startsWith("'") && trimmed.endsWith("'") && trimmed.length >= 2) {

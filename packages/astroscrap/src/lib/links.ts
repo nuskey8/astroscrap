@@ -143,7 +143,10 @@ function canonicalizeNoteLinks(
   const targets = new Set<string>();
   const missingIds = new Map<string, string>();
   const idsBySlug = new Map(
-    [...new Set(noteIds.values())].map((id) => [noteSlug(slugsById.get(id) ?? id).toLowerCase(), id]),
+    [...new Set(noteIds.values())].map((id) => [
+      noteSlug(slugsById.get(id) ?? id).toLowerCase(),
+      id,
+    ]),
   );
   const canonicalUrl = (url: string) =>
     url.replace(LINK_PATH, (original: string, encoded: string, suffix: string) => {
@@ -230,7 +233,10 @@ function extractNotePreview(tree: Root): NotePreview {
   return preview;
 }
 
-function readNoteMeta(root?: string, baseDir = "./scraps"): {
+function readNoteMeta(
+  root?: string,
+  baseDir = "./scraps",
+): {
   noteIds: Map<string, string>;
   slugsById: Map<string, string>;
 } {

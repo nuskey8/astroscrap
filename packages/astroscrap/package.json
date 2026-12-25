@@ -11,6 +11,11 @@
   ],
   "license": "MIT",
   "author": "nuskey8",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nuskey8/astroscrap.git",
+    "directory": "packages/astroscrap"
+  },
   "files": [
     "src/components",
     "src/layouts",

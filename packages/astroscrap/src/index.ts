@@ -2,10 +2,12 @@
 /// <reference path="./lib/virtual-config.d.ts" />
 
 import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type { AstroIntegration } from "astro";
 import { markdownConfig } from "./lib/markdown";
 import { noteSlug, noteUrl } from "./lib/paths";
 import { resolveOptions, type ScrapOptions } from "./lib/options";
+import { copyGeneratedThumbnails } from "./lib/thumbnails";
 import { createVirtualConfigPlugin } from "./lib/virtual-config";
 
 export { scrapLoader } from "./loader";
@@ -66,6 +68,9 @@ export default function scrap(options: ScrapOptions = {}): AstroIntegration {
             prerender: true,
           });
         }
+      },
+      "astro:build:done": ({ dir }) => {
+        copyGeneratedThumbnails(fileURLToPath(dir));
       },
     },
   };

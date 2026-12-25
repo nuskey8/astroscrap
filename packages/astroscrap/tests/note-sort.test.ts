@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { compareNotes, isNoteSort, parseDateValue } from "../src/lib/note-sort";
+import { compareNotes, isNoteSort, parseDateValue } from "../src/lib/notes";
 
 test("isNoteSort accepts only supported sort keys", () => {
   expect(isNoteSort("title")).toBe(true);

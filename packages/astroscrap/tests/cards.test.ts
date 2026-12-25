@@ -2,8 +2,7 @@ import { createNotesDirectory } from "./notes-directory";
 import { unified } from "@astrojs/markdown-remark";
 import { siGithub } from "simple-icons";
 import { expect, test } from "vite-plus/test";
-import remarkCards from "../src/lib/cards";
-import remarkNoteLinks from "../src/lib/links";
+import { remarkCards, remarkNoteLinks } from "../src/lib/markdown";
 
 const root = createNotesDirectory();
 

@@ -2,7 +2,7 @@
 import '../styles/global.css';
 import ThemeInit from '../components/ThemeInit.astro';
 import Favicon from '../components/Favicon.astro';
-import { normalizeBase } from '../lib/paths';
+import { normalizeBase } from '../lib/config';
 import site from 'virtual:scrap-config';
 
 const base = normalizeBase(import.meta.env.BASE_URL);

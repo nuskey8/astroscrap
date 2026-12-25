@@ -1,7 +1,7 @@
 import { createNotesDirectory } from "./notes-directory";
 import { unified } from "@astrojs/markdown-remark";
 import { expect, test } from "vite-plus/test";
-import remarkNoteLinks from "../src/lib/links";
+import { remarkNoteLinks } from "../src/lib/markdown";
 
 const root = createNotesDirectory();
 

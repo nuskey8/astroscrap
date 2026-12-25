@@ -1,7 +1,7 @@
 ---
 import Shell from '../layouts/Shell.astro';
 import NoteListing from '../components/NoteListing.astro';
-import { getIndexNotes, PAGE_SIZE } from '../lib/index-notes';
+import { getIndexNotes, PAGE_SIZE } from '../lib/notes/index-notes';
 
 export async function getStaticPaths() {
   const notes = await getIndexNotes();

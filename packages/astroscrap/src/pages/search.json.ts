@@ -1,6 +1,6 @@
-import { getNotes } from "../lib/notes";
-import { notePageUrl, noteTitle } from "../lib/paths";
-import { isSearchableNote } from "../lib/visibility";
+import { notePageUrl, noteTitle } from "../lib/config";
+import { isSearchableNote } from "../lib/notes";
+import { getNotes } from "../lib/notes/notes";
 
 export async function GET() {
   const notes = (await getNotes()).filter((note) => isSearchableNote(note, import.meta.env.DEV));

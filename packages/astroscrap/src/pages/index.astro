@@ -1,7 +1,7 @@
 ---
 import Shell from '../layouts/Shell.astro';
 import NoteListing from '../components/NoteListing.astro';
-import { getIndexNotes } from '../lib/index-notes';
+import { getIndexNotes } from '../lib/notes/index-notes';
 const notes = await getIndexNotes();
 ---
 <Shell><NoteListing notes={notes} page={1} /></Shell>

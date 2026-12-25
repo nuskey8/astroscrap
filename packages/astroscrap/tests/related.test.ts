@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { buildRelatedNotes } from "../src/lib/related";
+import { buildRelatedNotes } from "../src/lib/notes";
 
 test("related notes include incoming links and missing hubs up to two hops", () => {
   const related = buildRelatedNotes([

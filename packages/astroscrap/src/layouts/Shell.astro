@@ -6,7 +6,7 @@ import Icon from '../components/Icon.astro';
 import ThemeInit from '../components/ThemeInit.astro';
 import Favicon from '../components/Favicon.astro';
 import '../styles/global.css';
-import { normalizeBase } from '../lib/paths';
+import { normalizeBase } from '../lib/config';
 import site, { Footer, HeaderItems, Title } from 'virtual:scrap-config';
 interface Props {
   title?: string;
@@ -76,98 +76,246 @@ const imageUrl = new URL(`${base}og-image.png`, Astro.site ?? Astro.url).href;
       </div>
     </header>
     <main class="wrap" id="main"><slot /></main>
-    <script>
-      const themeToggles = document.querySelectorAll<HTMLButtonElement>('.theme-toggle');
-      const root = document.documentElement;
-      const nextTheme = { system: 'light', light: 'dark', dark: 'system' } as const;
-      let theme: keyof typeof nextTheme = root.dataset.theme === 'light' || root.dataset.theme === 'dark'
-        ? root.dataset.theme
-        : 'system';
-
-      const updateThemeButtons = () => {
-        const label = `Color theme: ${theme}. Switch to ${nextTheme[theme]}.`;
-        for (const button of themeToggles) {
-          button.setAttribute('aria-label', label);
-          button.title = label;
-          button.querySelectorAll<HTMLElement>('[data-theme-icon]').forEach((icon) => {
-            icon.hidden = icon.dataset.themeIcon !== theme;
-          });
-          button.hidden = false;
-        }
-      };
-
-      themeToggles.forEach((button) => button.addEventListener('click', () => {
-        theme = nextTheme[theme];
-        if (theme === 'system') delete root.dataset.theme;
-        else root.dataset.theme = theme;
-        updateThemeButtons();
-        try {
-          localStorage.setItem('astroscrap-theme', theme);
-        } catch {
-          // The selected theme still applies to this page.
-        }
-      }));
-      updateThemeButtons();
-
-      document.querySelectorAll<HTMLFormElement>('.search').forEach((form) => {
-        const input = form.querySelector<HTMLInputElement>('input')!;
-        const reset = form.querySelector<HTMLButtonElement>('button[type="reset"]')!;
-        const update = () => { reset.hidden = !input.value; };
-        input.addEventListener('input', update);
-        window.addEventListener('pageshow', update);
-        form.addEventListener('reset', () => {
-          input.value = '';
-          input.dispatchEvent(new Event('input', { bubbles: true }));
-          input.focus();
-        });
-        update();
-      });
-    </script>
-    <script src="../lib/suggestions.ts"></script>
+    <script src="../lib/client/shell.ts"></script>
+    <script src="../lib/client/suggestions.ts"></script>
     {site.footer !== false && <footer class="footer"><div>{Footer ? <Footer /> : site.footer !== null ? site.footer : <>Built with <a href="https://github.com/nuskey8/astroscrap">Astroscrap</a></>}</div></footer>}
   </body>
 </html>
 <style>
-  .wrap, .header-inner, .footer > div { width: min(1184px, calc(100% - 48px)); margin-inline: auto; }
-  main.wrap { flex: 1 0 auto; }
-  .skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .skip:focus { position: fixed; z-index: 3; top: 8px; left: 8px; padding: 8px 14px; background: var(--astroscrap-color-background); }
-  .header-inner { min-height: 68px; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, 460px) minmax(0, 1fr); align-items: center; gap: 20px; }
-  .brand { display: inline-flex; align-items: center; gap: 8px; font-size: calc(var(--astroscrap-font-size-base) * 1.125); text-decoration: none; }
-  .brand img { width: 28px; height: 28px; object-fit: contain; }
-  .brand-icon-dark { display: none; }
-  :global(html[data-theme="dark"]) .brand-icon-light { display: none; }
-  :global(html[data-theme="dark"]) .brand-icon-dark { display: block; }
+  .wrap,
+  .header-inner,
+  .footer > div {
+    width: min(1184px, calc(100% - 48px));
+    margin-inline: auto;
+  }
+
+  main.wrap {
+    flex: 1 0 auto;
+  }
+
+  .skip:not(:focus) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .skip:focus {
+    position: fixed;
+    z-index: 3;
+    top: 8px;
+    left: 8px;
+    padding: 8px 14px;
+    background: var(--astroscrap-color-background);
+  }
+
+  .header-inner {
+    min-height: 68px;
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, 460px) minmax(0, 1fr);
+    align-items: center;
+    gap: 20px;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: calc(var(--astroscrap-font-size-base) * 1.125);
+    text-decoration: none;
+  }
+
+  .brand img {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+  }
+
+  .brand-icon-dark {
+    display: none;
+  }
+
+  :global(html[data-theme="dark"]) .brand-icon-light {
+    display: none;
+  }
+
+  :global(html[data-theme="dark"]) .brand-icon-dark {
+    display: block;
+  }
+
   @media (prefers-color-scheme: dark) {
-    :global(html:not([data-theme])) .brand-icon-light { display: none; }
-    :global(html:not([data-theme])) .brand-icon-dark { display: block; }
+    :global(html:not([data-theme])) .brand-icon-light {
+      display: none;
+    }
+
+    :global(html:not([data-theme])) .brand-icon-dark {
+      display: block;
+    }
   }
-  .brand strong { font-weight: 750; letter-spacing: -.035em; }
-  .header-items { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--astroscrap-spacing-sm); min-width: 0; }
-  .header-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; text-decoration: none; }
-  .theme-toggle { padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
-  .header-icon :global(.icon) { width: 24px; height: 24px; }
-  .brand-icon { width: 24px; height: 24px; }
-  .header-text { font-size: var(--astroscrap-font-size-sm); overflow-wrap: anywhere; text-decoration: none; }
-  .search { position: relative; display: flex; align-items: center; min-width: 0; border-bottom: 1px solid var(--astroscrap-color-border); }
-  .search:focus-within { border-color: var(--astroscrap-color-text-muted); }
-  .search input { flex: 1; width: 0; min-width: 0; padding: 7px 0; border: 0; outline: 0; background: transparent; font-size: var(--astroscrap-font-size-sm); }
-  .search > :global(.icon) { color: var(--astroscrap-color-text-muted); margin-right: var(--astroscrap-spacing-sm); }
-  .search input::-webkit-search-cancel-button { -webkit-appearance: none; }
-  .search input::placeholder { color: var(--astroscrap-color-text-muted); }
-  .search button { display: grid; place-items: center; padding: 8px; border: 0; background: transparent; color: var(--astroscrap-color-text-muted); cursor: pointer; }
-  .search-suggestions { position: absolute; z-index: 2; top: calc(100% + 8px); left: 0; right: 0; max-height: 320px; overflow-y: auto; margin: 0; padding: var(--astroscrap-spacing-sm) 0; list-style: none; border: 1px solid var(--astroscrap-color-border); border-radius: var(--astroscrap-border-radius); background: var(--astroscrap-color-background); box-shadow: 0 4px 12px color-mix(in srgb, var(--astroscrap-color-text) 5%, transparent); }
-  .search-suggestions :global(a) { display: block; padding: var(--astroscrap-spacing-sm) var(--astroscrap-spacing-md); text-decoration: none; overflow-wrap: anywhere; }
-  .search-suggestions :global([aria-selected="true"]) { background: var(--astroscrap-color-surface); }
-  .footer { margin-top: var(--astroscrap-spacing-xl); padding: var(--astroscrap-spacing-md) 0; background: var(--astroscrap-color-surface); color: var(--astroscrap-color-text-muted); font-size: var(--astroscrap-font-size-sm); text-align: center; }
+
+  .brand strong {
+    font-weight: 750;
+    letter-spacing: -0.035em;
+  }
+
+  .header-items {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--astroscrap-spacing-sm);
+    min-width: 0;
+  }
+
+  .header-icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex: none;
+    text-decoration: none;
+  }
+
+  .theme-toggle {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .header-icon :global(.icon),
+  .brand-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .header-text {
+    font-size: var(--astroscrap-font-size-sm);
+    overflow-wrap: anywhere;
+    text-decoration: none;
+  }
+
+  .search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    border-bottom: 1px solid var(--astroscrap-color-border);
+  }
+
+  .search:focus-within {
+    border-color: var(--astroscrap-color-text-muted);
+  }
+
+  .search input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    padding: 7px 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font-size: var(--astroscrap-font-size-sm);
+  }
+
+  .search > :global(.icon) {
+    color: var(--astroscrap-color-text-muted);
+    margin-right: var(--astroscrap-spacing-sm);
+  }
+
+  .search input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+  }
+
+  .search input::placeholder {
+    color: var(--astroscrap-color-text-muted);
+  }
+
+  .search button {
+    display: grid;
+    place-items: center;
+    padding: 8px;
+    border: 0;
+    background: transparent;
+    color: var(--astroscrap-color-text-muted);
+    cursor: pointer;
+  }
+
+  .search-suggestions {
+    position: absolute;
+    z-index: 2;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    max-height: 320px;
+    overflow-y: auto;
+    margin: 0;
+    padding: var(--astroscrap-spacing-sm) 0;
+    list-style: none;
+    border: 1px solid var(--astroscrap-color-border);
+    border-radius: var(--astroscrap-border-radius);
+    background: var(--astroscrap-color-background);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--astroscrap-color-text) 5%, transparent);
+  }
+
+  .search-suggestions :global(a) {
+    display: block;
+    padding: var(--astroscrap-spacing-sm) var(--astroscrap-spacing-md);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  .search-suggestions :global([aria-selected="true"]) {
+    background: var(--astroscrap-color-surface);
+  }
+
+  .footer {
+    margin-top: var(--astroscrap-spacing-xl);
+    padding: var(--astroscrap-spacing-md) 0;
+    background: var(--astroscrap-color-surface);
+    color: var(--astroscrap-color-text-muted);
+    font-size: var(--astroscrap-font-size-sm);
+    text-align: center;
+  }
+
   @media (max-width: 900px) {
-    .header-inner:has(.header-items) { grid-template-columns: minmax(0, 1fr) minmax(0, auto); padding-block: var(--astroscrap-spacing-sm); }
-    .header-inner:has(.header-items) .header-items { grid-column: 2; grid-row: 1; max-width: 60vw; }
-    .header-inner:has(.header-items) .header-search { grid-column: 1 / -1; grid-row: 2; }
+    .header-inner:has(.header-items) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+      padding-block: var(--astroscrap-spacing-sm);
+    }
+
+    .header-inner:has(.header-items) .header-items {
+      grid-column: 2;
+      grid-row: 1;
+      max-width: 60vw;
+    }
+
+    .header-inner:has(.header-items) .header-search {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
   }
+
   @media (max-width: 640px) {
-    .wrap, .header-inner, .footer > div { width: calc(100% - 32px); }
-    .header-inner { grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
+    .wrap,
+    .header-inner,
+    .footer > div {
+      width: calc(100% - 32px);
+    }
+
+    .header-inner {
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 12px;
+    }
   }
-  @media (max-width: 360px) { .header-inner { grid-template-columns: 1fr; padding-block: 8px; gap: 6px; } }
+
+  @media (max-width: 360px) {
+    .header-inner {
+      grid-template-columns: 1fr;
+      padding-block: 8px;
+      gap: 6px;
+    }
+  }
 </style>

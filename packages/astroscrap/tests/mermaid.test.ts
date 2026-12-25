@@ -1,7 +1,6 @@
 import { unified } from "@astrojs/markdown-remark";
 import { expect, test } from "vite-plus/test";
-import { markdownConfig } from "../src/lib/markdown";
-import { cosense } from "../src/lib/cosense";
+import { cosense, markdownConfig } from "../src/lib/markdown";
 
 test("renders Mermaid diagrams and preserves invalid code", async () => {
   const config = {

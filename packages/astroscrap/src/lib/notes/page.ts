@@ -1,6 +1,24 @@
-import { notePageUrl, noteTitle, noteUrl } from "./paths";
+import { notePageSlug, notePageUrl, noteSlug, noteTitle, noteUrl } from "../config/paths";
 import type { RelatedNoteGraph } from "./related";
 import type { NoteMeta } from "./visibility";
+
+export function assertUniqueNoteSlugs(
+  notes: readonly { id: string; data?: NoteMeta }[],
+  missingIds: readonly string[],
+): void {
+  const seen = new Map<string, string>();
+  const register = (slug: string, id: string) => {
+    const key = slug.toLowerCase();
+    const previous = seen.get(key);
+    if (previous && previous !== id) {
+      throw new Error(`Scrap filenames "${previous}" and "${id}" have the same URL.`);
+    }
+    seen.set(key, id);
+  };
+
+  for (const note of notes) register(notePageSlug(note), note.id);
+  for (const id of missingIds) register(noteSlug(id), id);
+}
 
 export interface IndirectNoteGroup<Note> {
   title: string;

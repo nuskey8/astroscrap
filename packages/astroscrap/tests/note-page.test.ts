@@ -1,6 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { buildRelatedNoteProps } from "../src/lib/note-page";
-import { buildRelatedNotes } from "../src/lib/related";
+import { assertUniqueNoteSlugs, buildRelatedNoteProps, buildRelatedNotes } from "../src/lib/notes";
 
 test("related page props resolve note entries and group indirect links by hub", () => {
   const graph = buildRelatedNotes([
@@ -56,4 +55,24 @@ test("related page props use frontmatter title and slug for indirect hubs", () =
       },
     ],
   });
+});
+
+test("assertUniqueNoteSlugs rejects colliding custom and missing note slugs", () => {
+  expect(() =>
+    assertUniqueNoteSlugs(
+      [
+        { id: "Alpha", data: { slug: "shared" } },
+        { id: "Beta", data: { slug: "Shared" } },
+      ],
+      [],
+    ),
+  ).toThrow("have the same URL.");
+
+  expect(() =>
+    assertUniqueNoteSlugs([{ id: "Alpha", data: { slug: "CI-CD" } }], ["CI/CD"]),
+  ).toThrow("have the same URL.");
+
+  expect(() =>
+    assertUniqueNoteSlugs([{ id: "Alpha", data: { slug: "alpha-page" } }], ["Beta"]),
+  ).not.toThrow();
 });

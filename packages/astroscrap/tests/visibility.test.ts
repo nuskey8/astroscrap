@@ -5,7 +5,7 @@ import {
   isPublicNote,
   isPublishedNote,
   isSearchableNote,
-} from "../src/lib/visibility";
+} from "../src/lib/notes";
 
 const note = (visibility?: string, pinned?: boolean) => ({ data: { visibility, pinned } });
 

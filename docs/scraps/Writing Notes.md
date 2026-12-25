@@ -49,3 +49,27 @@ visibility: unlisted
 ```
 
 Public notes appear in the index and search. Unlisted notes are generated at their URLs and show a notice, but are omitted from the index, search, and related notes. Private notes appear only on the development server and are omitted from the built site. The default is `public`.
+
+## Title and Slug
+
+Use `title` and `slug` in frontmatter to override the displayed title or URL path (useful for titles containing URL-reserved characters such as `#` or `?`).
+
+```yaml
+---
+title: "C#"
+slug: c-sharp
+---
+```
+
+Other notes can link using either the filename or the frontmatter `title`.
+
+## Dates
+
+When sorting by `Updated` or `Created`, Astroscrap uses frontmatter dates first, then Git commit history, and finally filesystem timestamps as a fallback.
+
+```yaml
+---
+created: 2026-01-01
+updated: 2026-06-15
+---
+```

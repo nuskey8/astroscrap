@@ -7,10 +7,11 @@ astroscrap({
   author: "Your Name",
   lang: "en",
   search: { placeholder: "Search notes..." },
+  sort: true,
 });
 ```
 
-The defaults are `Astroscrap` for `title`, an empty string for `author`, `en` for `lang`, and `Search notes...` for the search placeholder. `lang` sets the HTML language; the built-in interface text is in English.
+The defaults are `Astroscrap` for `title`, an empty string for `author`, `en` for `lang`, `Search notes...` for the search placeholder, and `true` for `sort`. `lang` sets the HTML language; the built-in interface text is in English. Set `sort: false` to hide the index sort control and skip generating `/_astroscrap/notes.json`.
 
 You can also use an Astro component for the title. The text is used for page titles and the accessible name.
 

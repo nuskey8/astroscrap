@@ -21,6 +21,7 @@ declare module "virtual:scrap-config" {
     author: string;
     lang: string;
     search: { placeholder: string };
+    sort: boolean;
     footer: string | false | null;
   };
   export default site;

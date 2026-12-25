@@ -42,11 +42,12 @@ test("provides English defaults and a configurable search placeholder", () => {
         author: "",
         lang: "en",
         search: { placeholder: "Search notes..." },
+        sort: true,
         footer: null,
       },
     ],
     [
-      { title: "My Notes", lang: "ja", search: { placeholder: "Find a note" } },
+      { title: "My Notes", lang: "ja", search: { placeholder: "Find a note" }, sort: false },
       {
         title: "My Notes",
         hasPublicFavicon: false,
@@ -54,6 +55,7 @@ test("provides English defaults and a configurable search placeholder", () => {
         author: "",
         lang: "ja",
         search: { placeholder: "Find a note" },
+        sort: false,
         footer: null,
       },
     ],

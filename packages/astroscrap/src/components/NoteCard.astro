@@ -78,7 +78,7 @@ const excerpt = preview?.excerpt;
     {distance && <span class="sr-only">{distance === 1 ? 'Directly linked note' : 'Indirectly linked note'}</span>}
   </a>
 </li>
-<style>
+<style is:global>
   .note-card { position: relative; aspect-ratio: 1; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 200px; }
   .note-card > a { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; padding: 18px; border: 1px solid var(--astroscrap-color-border); border-radius: var(--astroscrap-border-radius); text-decoration: none; overflow-wrap: anywhere; }
   .note-card :is(h2, h3, p) { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }

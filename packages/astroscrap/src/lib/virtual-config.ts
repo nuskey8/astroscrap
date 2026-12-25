@@ -54,6 +54,7 @@ export function renderVirtualConfig(
     author: options.author,
     lang: options.lang,
     search: { placeholder: options.search.placeholder },
+    sort: options.sort,
     footer: typeof footer === "string" || footer === false ? footer : null,
   };
 

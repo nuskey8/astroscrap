@@ -1,11 +1,12 @@
 ---
 import type { CollectionEntry } from 'astro:content';
-import { LoaderCircle } from 'lucide';
+import { ArrowDownWideNarrow, Check, ChevronDown, EyeOff, LoaderCircle, LockKeyhole, Pin } from 'lucide';
 import { normalizeBase } from '../lib/paths';
 import { PAGE_SIZE } from '../lib/index-notes';
 import Icon from './Icon.astro';
 import NoteCard from './NoteCard.astro';
 import NoteGrid from './NoteGrid.astro';
+import site from 'virtual:scrap-config';
 
 interface Props {
   notes: CollectionEntry<'notes'>[];
@@ -14,55 +15,375 @@ interface Props {
 const { notes, page } = Astro.props;
 const base = normalizeBase(import.meta.env.BASE_URL);
 const next = page * PAGE_SIZE < notes.length ? `${base}_astroscrap/notes/${page + 1}/` : undefined;
+const sortOptions = [
+  { value: 'title', label: 'Title' },
+  { value: 'updated', label: 'Updated' },
+  { value: 'created', label: 'Created' },
+  { value: 'linked', label: 'Linked' },
+] as const;
+const notesJsonUrl = `${base}_astroscrap/notes.json`;
 ---
-<section id="notes" class="library" aria-labelledby="notes-title">
+<section id="notes" class="library" aria-labelledby="notes-title" data-notes-url={site.sort ? notesJsonUrl : undefined} data-page-size={PAGE_SIZE}>
   <h1 id="notes-title" class="sr-only">Notes</h1>
+  {site.sort && (
+    <div class="library-bar">
+      <div class="sort-dropdown" data-sort-dropdown>
+        <button
+          id="note-sort-button"
+          class="sort-trigger"
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded="false"
+          aria-controls="note-sort-menu"
+          aria-label="Sort notes"
+        >
+          <span class="sort-trigger-main">
+            <Icon icon={ArrowDownWideNarrow} />
+            <span class="sort-label" data-sort-label>Title</span>
+          </span>
+          <span class="sort-chevron"><Icon icon={ChevronDown} /></span>
+        </button>
+        <ul id="note-sort-menu" class="sort-menu" role="listbox" aria-labelledby="note-sort-button" hidden>
+          {sortOptions.map((option) => (
+            <li
+              class="sort-option"
+              role="option"
+              tabindex="-1"
+              data-sort-value={option.value}
+              aria-selected={option.value === 'title' ? 'true' : 'false'}
+            >
+              <span>{option.label}</span>
+              <span class="sort-check"><Icon icon={Check} /></span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )}
   <NoteGrid>
     {notes.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((note) => <NoteCard note={note} index />)}
   </NoteGrid>
   {next && <p class="next-notes"><span role="status" hidden><span class="spinner"><Icon icon={LoaderCircle} /></span><span class="sr-only">Loading notes…</span></span><a href={next}>Continue to the next page</a></p>}
+  {site.sort && (
+    <>
+      <p class="next-notes" data-sort-sentinel hidden><span role="status"><span class="spinner"><Icon icon={LoaderCircle} /></span><span class="sr-only">Loading notes…</span></span></p>
+      <template data-status-icon="pinned"><span class="pin" aria-label="Pinned"><Icon icon={Pin} /></span></template>
+      <template data-status-icon="unlisted"><span class="pin" aria-label="Unlisted"><Icon icon={EyeOff} /></span></template>
+      <template data-status-icon="private"><span class="pin" aria-label="Private"><Icon icon={LockKeyhole} /></span></template>
+    </>
+  )}
 </section>
 <script>
+  import { compareNotes, isNoteSort, type NoteSort, type SortableNote } from '../lib/note-sort';
+
+  interface NoteListItem extends SortableNote {
+    href: string;
+    status?: 'private' | 'unlisted' | 'pinned';
+    video?: { src: string; isFile: boolean };
+    image?: { src: string; alt: string; width?: number; height?: number };
+    excerpt?: string;
+  }
+
+  const STORAGE_KEY = 'astroscrap-sort';
   const section = document.querySelector<HTMLElement>('#notes');
-  const grid = section?.querySelector('.note-grid');
+  const grid = section?.querySelector<HTMLUListElement>('.note-grid');
+  const dropdown = section?.querySelector<HTMLElement>('[data-sort-dropdown]');
+  const sortButton = section?.querySelector<HTMLButtonElement>('#note-sort-button');
+  const sortLabel = section?.querySelector<HTMLElement>('[data-sort-label]');
+  const sortMenu = section?.querySelector<HTMLUListElement>('#note-sort-menu');
+  const sortOptionEls = [...(sortMenu?.querySelectorAll<HTMLLIElement>('[data-sort-value]') ?? [])];
   const next = section?.querySelector<HTMLAnchorElement>('.next-notes a');
   const container = next?.parentElement;
   const status = container?.querySelector<HTMLElement>('[role="status"]');
+  const sortSentinel = section?.querySelector<HTMLElement>('[data-sort-sentinel]');
+  const notesUrl = section?.dataset.notesUrl;
+  const pageSize = Number(section?.dataset.pageSize) || 60;
+
+  let staticObserver: IntersectionObserver | undefined;
+  let sortObserver: IntersectionObserver | undefined;
+  let cachedNotes: Promise<NoteListItem[]> | undefined;
+  let sortedItems: NoteListItem[] = [];
+  let renderedCount = 0;
+
   if (grid && next && container && status && 'IntersectionObserver' in window) {
     next.hidden = true;
-    const observer = new IntersectionObserver(async (entries) => {
+    staticObserver = new IntersectionObserver(async (entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
-      observer.unobserve(container);
+      staticObserver?.unobserve(container);
       status.hidden = false;
       try {
         const response = await fetch(next.href);
         if (!response.ok) throw new Error('Failed to load notes');
-        const document = new DOMParser().parseFromString(await response.text(), 'text/html');
-        const cards = document.querySelectorAll('#notes .note-grid > li');
+        const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const cards = doc.querySelectorAll('#notes .note-grid > li');
         if (!cards.length) throw new Error('No notes found');
         grid.append(...cards);
-        const following = document.querySelector<HTMLAnchorElement>('#notes .next-notes a');
+        const following = doc.querySelector<HTMLAnchorElement>('#notes .next-notes a');
         if (following) {
           next.href = following.href;
           status.hidden = true;
-          observer.observe(container);
+          staticObserver?.observe(container);
         } else {
-          next.parentElement?.remove();
-          observer.disconnect();
+          container.remove();
+          staticObserver?.disconnect();
         }
       } catch {
         status.hidden = true;
         next.hidden = false;
-        observer.disconnect();
+        staticObserver?.disconnect();
       }
     }, { rootMargin: '400px' });
-    observer.observe(container);
+    staticObserver.observe(container);
+  }
+
+  function loadNotes(): Promise<NoteListItem[]> {
+    if (!notesUrl) return Promise.reject(new Error('Missing notes URL'));
+    cachedNotes ??= fetch(notesUrl).then((response) => {
+      if (!response.ok) throw new Error('Failed to load notes index');
+      return response.json() as Promise<NoteListItem[]>;
+    });
+    return cachedNotes;
+  }
+
+  function createCard(item: NoteListItem): HTMLLIElement {
+    const li = document.createElement('li');
+    li.className = 'note-card';
+    const link = document.createElement('a');
+    link.href = item.href;
+    link.setAttribute('data-astro-prefetch', 'hover');
+
+    const heading = document.createElement('div');
+    heading.className = 'card-heading';
+    if (item.status) {
+      const template = section?.querySelector<HTMLTemplateElement>(`template[data-status-icon="${item.status}"]`);
+      if (template) heading.append(template.content.cloneNode(true));
+    }
+    const title = document.createElement('h2');
+    title.textContent = item.title;
+    heading.append(title);
+    link.append(heading);
+
+    if (item.video) {
+      if (item.video.isFile) {
+        const video = document.createElement('video');
+        video.className = 'note-thumbnail';
+        video.src = item.video.src;
+        video.preload = 'metadata';
+        video.muted = true;
+        link.append(video);
+      } else {
+        const img = document.createElement('img');
+        img.className = 'note-thumbnail';
+        img.src = item.video.src;
+        img.alt = '';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        link.append(img);
+      }
+    } else if (item.image) {
+      const img = document.createElement('img');
+      img.className = 'note-thumbnail';
+      img.src = item.image.src;
+      img.alt = item.image.alt;
+      if (item.image.width) img.width = item.image.width;
+      if (item.image.height) img.height = item.image.height;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      link.append(img);
+    } else if (item.excerpt) {
+      const p = document.createElement('p');
+      p.textContent = item.excerpt;
+      link.append(p);
+    }
+
+    li.append(link);
+    return li;
+  }
+
+  function appendNextSortedBatch() {
+    if (!grid || !sortSentinel) return;
+    const batch = sortedItems.slice(renderedCount, renderedCount + pageSize);
+    if (batch.length) {
+      grid.append(...batch.map(createCard));
+      renderedCount += batch.length;
+    }
+    if (renderedCount < sortedItems.length) {
+      sortSentinel.hidden = false;
+      sortObserver?.observe(sortSentinel);
+    } else {
+      sortSentinel.hidden = true;
+      sortObserver?.disconnect();
+    }
+  }
+
+  async function applySort(sort: NoteSort, updateUrl: boolean) {
+    if (!grid || !sortSentinel) return;
+    if (updateUrl) {
+      const url = new URL(location.href);
+      if (sort === 'title') url.searchParams.delete('sort');
+      else url.searchParams.set('sort', sort);
+      history.replaceState(null, '', url);
+      try {
+        localStorage.setItem(STORAGE_KEY, sort);
+      } catch {
+        // Storage may be unavailable; sorting still applies to this session.
+      }
+    }
+
+    try {
+      const items = await loadNotes();
+      staticObserver?.disconnect();
+      if (container) container.hidden = true;
+      sortObserver?.disconnect();
+
+      sortedItems = [...items].sort((a, b) => compareNotes(a, b, sort));
+      renderedCount = 0;
+      grid.replaceChildren();
+
+      if ('IntersectionObserver' in window) {
+        sortObserver = new IntersectionObserver((entries) => {
+          if (!entries.some((entry) => entry.isIntersecting)) return;
+          sortObserver?.unobserve(sortSentinel);
+          appendNextSortedBatch();
+        }, { rootMargin: '400px' });
+        appendNextSortedBatch();
+      } else {
+        grid.append(...sortedItems.map(createCard));
+        renderedCount = sortedItems.length;
+        sortSentinel.hidden = true;
+      }
+    } catch {
+      cachedNotes = undefined;
+    }
+  }
+
+  function setSortSelection(sort: NoteSort) {
+    for (const option of sortOptionEls) {
+      const selected = option.dataset.sortValue === sort;
+      option.setAttribute('aria-selected', String(selected));
+      if (selected && sortLabel) {
+        sortLabel.textContent = option.querySelector('span')?.textContent ?? sort;
+      }
+    }
+  }
+
+  function closeSortMenu() {
+    if (!sortMenu || !sortButton) return;
+    sortMenu.hidden = true;
+    sortButton.setAttribute('aria-expanded', 'false');
+  }
+
+  function openSortMenu(focusEdge?: 'first' | 'last') {
+    if (!sortMenu || !sortButton) return;
+    sortMenu.hidden = false;
+    sortButton.setAttribute('aria-expanded', 'true');
+    const selected = sortOptionEls.find((el) => el.getAttribute('aria-selected') === 'true');
+    const target =
+      focusEdge === 'first'
+        ? sortOptionEls[0]
+        : focusEdge === 'last'
+          ? sortOptionEls[sortOptionEls.length - 1]
+          : selected ?? sortOptionEls[0];
+    target?.focus();
+  }
+
+  if (dropdown && sortButton && sortMenu && sortOptionEls.length && grid && sortSentinel) {
+    const moveFocus = (delta: number) => {
+      const current = sortOptionEls.indexOf(document.activeElement as HTMLLIElement);
+      const nextIndex = (current + delta + sortOptionEls.length) % sortOptionEls.length;
+      sortOptionEls[nextIndex]?.focus();
+    };
+
+    const chooseOption = (option: HTMLLIElement | undefined) => {
+      const value = option?.dataset.sortValue;
+      closeSortMenu();
+      sortButton.focus();
+      if (isNoteSort(value)) {
+        setSortSelection(value);
+        void applySort(value, true);
+      }
+    };
+
+    sortButton.addEventListener('click', () => {
+      if (sortMenu.hidden) openSortMenu();
+      else closeSortMenu();
+    });
+
+    sortButton.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        openSortMenu('first');
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        openSortMenu('last');
+      }
+    });
+
+    sortMenu.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeSortMenu();
+        sortButton.focus();
+      } else if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        moveFocus(1);
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        moveFocus(-1);
+      } else if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        chooseOption(document.activeElement as HTMLLIElement);
+      }
+    });
+
+    for (const option of sortOptionEls) {
+      option.addEventListener('click', () => chooseOption(option));
+    }
+
+    document.addEventListener('pointerdown', (event) => {
+      if (!dropdown.contains(event.target as Node)) closeSortMenu();
+    });
+
+    const urlSort = new URLSearchParams(location.search).get('sort');
+    let savedSort: string | null = null;
+    try {
+      savedSort = localStorage.getItem(STORAGE_KEY);
+    } catch {
+      // Ignore storage access errors.
+    }
+    const initialSort = isNoteSort(urlSort) ? urlSort : isNoteSort(savedSort) ? savedSort : 'title';
+    setSortSelection(initialSort);
+    if (initialSort !== 'title') {
+      void applySort(initialSort, false);
+    }
   }
 </script>
 <style>
   .library { padding-top: var(--astroscrap-spacing-lg); }
+  .library-bar {
+    --astroscrap-tile-width: 175px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--astroscrap-tile-width)), 1fr));
+    gap: var(--astroscrap-spacing-md);
+    margin-bottom: var(--astroscrap-spacing-md);
+  }
+  .sort-dropdown { position: relative; grid-column: -2 / -1; min-width: 0; }
+  .sort-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 42px; padding: 8px 14px; border: 1px solid var(--astroscrap-color-border); border-radius: var(--astroscrap-border-radius); background: var(--astroscrap-color-background); color: var(--astroscrap-color-text); font-size: var(--astroscrap-font-size-base); line-height: 1.2; cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease; }
+  .sort-trigger-main { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+  .sort-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sort-trigger:hover { background: var(--astroscrap-color-surface); }
+  .sort-trigger-main > :global(.icon) { color: var(--astroscrap-color-text-muted); }
+  .sort-chevron { display: inline-flex; flex: none; color: var(--astroscrap-color-text-muted); transition: transform 0.15s ease; }
+  .sort-trigger[aria-expanded="true"] .sort-chevron { transform: rotate(180deg); }
+  .sort-menu { position: absolute; z-index: 3; top: calc(100% + 8px); right: 0; width: 100%; margin: 0; padding: 6px; list-style: none; border: 1px solid var(--astroscrap-color-border); border-radius: var(--astroscrap-border-radius); background: var(--astroscrap-color-background); box-shadow: 0 8px 24px color-mix(in srgb, var(--astroscrap-color-text) 8%, transparent); }
+  .sort-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: calc(var(--astroscrap-border-radius) - 4px); color: var(--astroscrap-color-text); font-size: var(--astroscrap-font-size-base); line-height: 1.2; cursor: pointer; outline: 0; }
+  .sort-option:hover, .sort-option:focus-visible { background: var(--astroscrap-color-surface); }
+  .sort-option[aria-selected="true"] { font-weight: 600; }
+  .sort-check { display: inline-flex; flex: none; color: var(--astroscrap-color-link); visibility: hidden; }
+  .sort-option[aria-selected="true"] .sort-check { visibility: visible; }
+  @media (max-width: 640px) { .library-bar { --astroscrap-tile-width: 140px; gap: 10px; } }
   .next-notes { margin-block: var(--astroscrap-spacing-lg); text-align: center; }
   .spinner { display: inline-block; animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .spinner, .sort-trigger, .sort-chevron { animation: none; transition: none; } }
 </style>

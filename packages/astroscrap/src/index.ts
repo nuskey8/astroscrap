@@ -59,6 +59,13 @@ export default function scrap(options: ScrapOptions = {}): AstroIntegration {
             prerender: true,
           });
         }
+        if (settings.sort) {
+          injectRoute({
+            pattern: "/_astroscrap/notes.json",
+            entrypoint: new URL("../../src/pages/notes.json.ts", import.meta.url),
+            prerender: true,
+          });
+        }
       },
     },
   };

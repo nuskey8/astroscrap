@@ -23,6 +23,7 @@ export interface ScrapOptions {
   author?: string;
   lang?: string;
   search?: { placeholder?: string };
+  sort?: boolean;
   header?: { items?: HeaderItem[] };
   styles?: string | URL;
   footer?: string | false | { component: string | URL };
@@ -36,6 +37,7 @@ export interface ResolvedScrapOptions {
   author: string;
   lang: string;
   search: { placeholder: string };
+  sort: boolean;
   headerItems: LegacyHeaderItem[];
   styles?: string | URL;
   footer?: ScrapOptions["footer"];
@@ -181,6 +183,10 @@ export function resolveOptions(options: ScrapOptions = {}): ResolvedScrapOptions
     throw new TypeError("Scrap: invalid footer.");
   }
 
+  if (options.sort !== undefined && typeof options.sort !== "boolean") {
+    throw new TypeError("Scrap: sort must be a boolean.");
+  }
+
   return {
     baseDir,
     title,
@@ -189,6 +195,7 @@ export function resolveOptions(options: ScrapOptions = {}): ResolvedScrapOptions
     author,
     lang,
     search: { placeholder: search.placeholder ?? "Search notes..." },
+    sort: options.sort ?? true,
     headerItems,
     styles: options.styles,
     footer,

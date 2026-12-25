@@ -1,14 +1,10 @@
 ---
-import type { ImageMetadata } from 'astro';
-import { getImage } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
-import { normalizeBase, notePageUrl, noteTitle } from '../lib/paths';
-import type { NotePreview } from '../parser-types';
-import { isPinnedNote } from '../lib/visibility';
-import { Pin, EyeOff, LockKeyhole } from 'lucide';
+import { EyeOff, LockKeyhole, Pin } from 'lucide';
+import { normalizeBase } from '../lib/config';
+import type { NoteCardStatus } from '../lib/notes';
+import { getNoteCardData } from '../lib/notes/card';
 import Icon from './Icon.astro';
-import { resolveExternalThumbnail, THUMBNAIL_WIDTH } from '../lib/thumbnails';
-import { videoFile } from '../lib/video';
 
 interface Props {
   note: CollectionEntry<'notes'>;
@@ -16,80 +12,124 @@ interface Props {
   distance?: 1 | 2;
 }
 
-const rasterAssets = import.meta.glob<ImageMetadata>(
-  ['/**/*.{avif,jpeg,jpg,png,webp}', '!/node_modules/**', '!/dist/**', '!/public/**'],
-  { eager: true, import: 'default' },
-);
-const rawAssets = import.meta.glob<string>(
-  ['/**/*.{gif,svg}', '!/node_modules/**', '!/dist/**', '!/public/**'],
-  { eager: true, import: 'default', query: '?url' },
-);
+const STATUS_META = {
+  private: { icon: LockKeyhole, label: 'Private' },
+  unlisted: { icon: EyeOff, label: 'Unlisted' },
+  pinned: { icon: Pin, label: 'Pinned' },
+} satisfies Record<NoteCardStatus, { icon: typeof Pin; label: string }>;
+
 const { note, index = false, distance } = Astro.props;
 const base = normalizeBase(import.meta.env.BASE_URL);
-const status = import.meta.env.DEV && note.data.visibility === 'private'
-  ? { icon: LockKeyhole, label: 'Private' }
-  : import.meta.env.DEV && note.data.visibility === 'unlisted'
-    ? { icon: EyeOff, label: 'Unlisted' }
-    : isPinnedNote(note)
-      ? { icon: Pin, label: 'Pinned' }
-      : undefined;
-const title = noteTitle(note);
-const frontmatter = note.rendered?.metadata?.frontmatter as { notePreview?: NotePreview } | undefined;
-const preview = frontmatter?.notePreview;
-const image = preview?.image;
-let thumbnail = image?.src;
-let thumbnailWidth: number | undefined;
-let thumbnailHeight: number | undefined;
-if (thumbnail && !/^(?:\/|https?:\/\/)/i.test(thumbnail)) {
-  try {
-    const pathname = decodeURI(new URL(thumbnail, new URL(`/${note.filePath}`, Astro.url)).pathname);
-    const raster = rasterAssets[pathname];
-    if (raster) {
-      try {
-        const optimized = await getImage({
-          src: raster,
-          width: Math.min(raster.width, THUMBNAIL_WIDTH),
-          format: 'webp',
-        });
-        thumbnail = optimized.src;
-        thumbnailWidth = Number(optimized.attributes.width) || undefined;
-        thumbnailHeight = Number(optimized.attributes.height) || undefined;
-      } catch {
-        thumbnail = raster.src;
-      }
-    } else {
-      thumbnail = rawAssets[pathname];
-    }
-  } catch {
-    thumbnail = undefined;
-  }
-} else if (thumbnail && import.meta.env.PROD && /^https?:\/\//i.test(thumbnail)) {
-  const optimized = await resolveExternalThumbnail(thumbnail, base);
-  thumbnail = optimized.src;
-  thumbnailWidth = optimized.width;
-  thumbnailHeight = optimized.height;
-}
-const excerpt = preview?.excerpt;
+const card = await getNoteCardData(note, Astro.url, base);
+const status = card.status ? STATUS_META[card.status] : undefined;
 ---
 <li class="note-card">
-  <a href={notePageUrl(note, base)} data-astro-prefetch="hover">
-    {index ? <div class="card-heading">{status && <span class="pin" aria-label={status.label}><Icon icon={status.icon} /></span>}<h2>{title}</h2></div> : <h3>{title}</h3>}
-    {preview?.video ? (
-      videoFile(preview.video) ? <video class="note-thumbnail" src={preview.video} preload="metadata" muted></video> : <img class="note-thumbnail" src={preview.video} alt="" loading="lazy" decoding="async" />
-    ) : thumbnail && image ? (
-      <img class="note-thumbnail" src={thumbnail} alt={image.alt} width={thumbnailWidth} height={thumbnailHeight} loading="lazy" decoding="async" />
-    ) : excerpt && <p>{excerpt}</p>}
-    {distance && <span class="sr-only">{distance === 1 ? 'Directly linked note' : 'Indirectly linked note'}</span>}
+  <a href={card.href} data-astro-prefetch="hover">
+    {index ? (
+      <div class="card-heading">
+        {status && (
+          <span class="pin" aria-label={status.label}>
+            <Icon icon={status.icon} />
+          </span>
+        )}
+        <h2>{card.title}</h2>
+      </div>
+    ) : (
+      <h3>{card.title}</h3>
+    )}
+    {card.video ? (
+      card.video.isFile ? (
+        <video class="note-thumbnail" src={card.video.src} preload="metadata" muted></video>
+      ) : (
+        <img class="note-thumbnail" src={card.video.src} alt="" loading="lazy" decoding="async" />
+      )
+    ) : card.image ? (
+      <img
+        class="note-thumbnail"
+        src={card.image.src}
+        alt={card.image.alt}
+        width={card.image.width}
+        height={card.image.height}
+        loading="lazy"
+        decoding="async"
+      />
+    ) : (
+      card.excerpt && <p>{card.excerpt}</p>
+    )}
+    {distance && (
+      <span class="sr-only">
+        {distance === 1 ? 'Directly linked note' : 'Indirectly linked note'}
+      </span>
+    )}
   </a>
 </li>
 <style is:global>
-  .note-card { position: relative; aspect-ratio: 1; min-width: 0; }
-  .note-card > a { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; padding: 18px; border: 1px solid var(--astroscrap-color-border); border-radius: var(--astroscrap-border-radius); text-decoration: none; overflow-wrap: anywhere; }
-  .note-card :is(h2, h3, p) { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
-  .note-card :is(h2, h3) { margin: 0; font-size: var(--astroscrap-font-size-base); line-height: 1.6; font-weight: 700; -webkit-line-clamp: 2; }
-  .card-heading { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
-  .pin { flex: none; align-self: flex-start; padding-top: .25em; color: var(--astroscrap-color-text-muted); }
-  .note-card p { margin: 5px 0 0; color: var(--astroscrap-color-text-muted); font-size: var(--astroscrap-font-size-sm); line-height: 1.7; -webkit-line-clamp: 4; }
-  .note-thumbnail { width: 100%; flex: 1; min-height: 0; object-fit: contain; margin-top: 12px; }
-  @media (max-width: 640px) { .note-card > a { padding: 15px; } }
+  .note-card {
+    position: relative;
+    aspect-ratio: 1;
+    min-width: 0;
+  }
+
+  .note-card > a {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 18px;
+    border: 1px solid var(--astroscrap-color-border);
+    border-radius: var(--astroscrap-border-radius);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  .note-card :is(h2, h3, p) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .note-card :is(h2, h3) {
+    margin: 0;
+    font-size: var(--astroscrap-font-size-base);
+    line-height: 1.6;
+    font-weight: 700;
+    -webkit-line-clamp: 2;
+  }
+
+  .card-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .pin {
+    flex: none;
+    align-self: flex-start;
+    padding-top: 0.25em;
+    color: var(--astroscrap-color-text-muted);
+  }
+
+  .note-card p {
+    margin: 5px 0 0;
+    color: var(--astroscrap-color-text-muted);
+    font-size: var(--astroscrap-font-size-sm);
+    line-height: 1.7;
+    -webkit-line-clamp: 4;
+  }
+
+  .note-thumbnail {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    object-fit: contain;
+    margin-top: 12px;
+  }
+
+  @media (max-width: 640px) {
+    .note-card > a {
+      padding: 15px;
+    }
+  }
 </style>

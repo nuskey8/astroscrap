@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { fetchOpenGraph, parseOpenGraph } from "../src/lib/open-graph";
+import { fetchOpenGraph, parseOpenGraph } from "../src/lib/markdown";
 
 test("reads and decodes the Open Graph title", () => {
   expect(

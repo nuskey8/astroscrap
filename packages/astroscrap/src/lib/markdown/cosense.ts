@@ -8,7 +8,7 @@ import {
   createHighlighter,
   type BundledLanguage,
 } from "shiki";
-import type { ScrapParser, ScrapRenderContext, ScrapRenderResult } from "../parser-types";
+import type { ScrapParser, ScrapRenderContext, ScrapRenderResult } from "../../parser-types";
 
 const imageUrl = /\.(?:png|jpe?g|gif|webp|svg|avif)(?:[?#]|$)|^https?:\/\/(?:i\.)?gyazo\.com\//i;
 const safeUrl = /^(?:https?:\/\/|ftp:\/\/|mailto:)/i;

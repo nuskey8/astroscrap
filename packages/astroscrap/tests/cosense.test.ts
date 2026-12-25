@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { cosense } from "../src/lib/cosense";
+import { cosense } from "../src/lib/markdown";
 
 test("renders Cosense links, previews and highlighted code directly", async () => {
   const result = await cosense(

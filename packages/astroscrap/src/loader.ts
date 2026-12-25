@@ -1,10 +1,9 @@
-import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { glob, type Loader, type LoaderContext } from "astro/loaders";
-import { cosense } from "./lib/cosense";
-import { parseNoteFrontmatter } from "./lib/frontmatter";
-import { noteUrl } from "./lib/paths";
+import { noteUrl } from "./lib/config";
+import { cosense } from "./lib/markdown";
+import { readNoteMetaMap } from "./lib/notes";
 
 import type { ScrapParser } from "./parser-types";
 
@@ -59,35 +58,10 @@ export function scrapLoader({
               : ({ contents }) => ({ body: contents, data: {}, slug: undefined, rawData: "" }),
           async getRenderFunction() {
             return async ({ body }) => {
-              const ids = new Map<string, string>();
-              const slugsById = new Map<string, string>();
-              const titles: [string, string][] = [];
-              for (const entry of readdirSync(dir, { withFileTypes: true })) {
-                if (
-                  entry.isDirectory() ||
-                  !extensions.includes(entry.name.split(".").at(-1) ?? "") ||
-                  !extensionPattern.test(entry.name)
-                ) {
-                  continue;
-                }
-                const id = entry.name.replace(extensionPattern, "");
-                ids.set(id.toLowerCase(), id);
-                if (!entry.name.endsWith(".md")) continue;
-                const { title, slug } = parseNoteFrontmatter(
-                  readFileSync(resolve(dir, entry.name), "utf8"),
-                );
-                if (slug) {
-                  const normalized = slug.trim().replace(/^\/+|\/+$/g, "");
-                  if (normalized) slugsById.set(id, normalized);
-                }
-                if (title) titles.push([title.toLowerCase(), id]);
-              }
-              for (const [titleKey, id] of titles) {
-                if (!ids.has(titleKey)) ids.set(titleKey, id);
-              }
+              const { noteIds, slugsById } = readNoteMetaMap(dir, extensions);
               const result = await parser(body ?? "", {
                 noteLink(target) {
-                  const found = ids.get(target.toLowerCase());
+                  const found = noteIds.get(target.toLowerCase());
                   const id = found ?? target;
                   const slug = slugsById.get(id) ?? id;
                   return { id, href: noteUrl(slug, context.config.base), missing: !found };

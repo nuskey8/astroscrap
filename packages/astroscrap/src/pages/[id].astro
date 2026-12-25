@@ -5,11 +5,15 @@ import 'katex/dist/katex.min.css';
 import Icon from '../components/Icon.astro';
 import NoteCard from '../components/NoteCard.astro';
 import Shell from '../layouts/Shell.astro';
-import { normalizeBase, notePageSlug, noteSlug, noteTitle, noteUrl } from '../lib/paths';
-import { buildRelatedNoteProps } from '../lib/note-page';
-import { getNotes } from '../lib/notes';
-import { buildRelatedNotes } from '../lib/related';
-import { isPublicNote, isPublishedNote } from '../lib/visibility';
+import { normalizeBase, notePageSlug, noteSlug, noteTitle, noteUrl } from '../lib/config';
+import {
+  assertUniqueNoteSlugs,
+  buildRelatedNoteProps,
+  buildRelatedNotes,
+  isPublicNote,
+  isPublishedNote,
+} from '../lib/notes';
+import { getNotes } from '../lib/notes/notes';
 import NoteGrid from '../components/NoteGrid.astro';
 
 const base = normalizeBase(import.meta.env.BASE_URL);
@@ -30,19 +34,7 @@ export async function getStaticPaths() {
   const notesById = new Map(notes.map((note) => [note.id, note]));
   const targets = new Set(entries.flatMap(({ targets }) => targets));
   const missing = [...targets].filter((id) => !notesById.has(id));
-  const slugs = new Map<string, string>();
-  for (const entry of allNotes) {
-    const slug = notePageSlug(entry).toLowerCase();
-    const previous = slugs.get(slug);
-    if (previous && previous !== entry.id) throw new Error(`Scrap filenames "${previous}" and "${entry.id}" have the same URL.`);
-    slugs.set(slug, entry.id);
-  }
-  for (const id of missing) {
-    const slug = noteSlug(id).toLowerCase();
-    const previous = slugs.get(slug);
-    if (previous && previous !== id) throw new Error(`Scrap filenames "${previous}" and "${id}" have the same URL.`);
-    slugs.set(slug, id);
-  }
+  assertUniqueNoteSlugs(allNotes, missing);
   const graph = buildRelatedNotes([
     ...entries
       .filter(({ note }) => !hiddenIds.has(note.id))
@@ -119,42 +111,8 @@ const visibilityNotice = visibility === 'unlisted'
       </section>
     )}
   </div>
-  <script src="../lib/cards-client.ts"></script>
-  <script>
-    import { toCsv } from '../lib/csv';
-
-    document.querySelectorAll<HTMLButtonElement>('.cosense-copy').forEach((button) => {
-      let reset: ReturnType<typeof setTimeout>;
-      button.addEventListener('click', async () => {
-        const figure = button.closest('figure');
-        const code = figure?.querySelector('pre code')?.textContent;
-        const status = figure?.querySelector('.cosense-copy-status');
-        if (code === undefined || !status) return;
-        try {
-          await navigator.clipboard.writeText(code);
-          status.textContent = 'Code copied.';
-          button.dataset.copied = '';
-          clearTimeout(reset);
-          reset = setTimeout(() => { delete button.dataset.copied; }, 2000);
-        } catch {
-          delete button.dataset.copied;
-          status.textContent = 'Could not copy code.';
-        }
-      });
-    });
-    document.querySelectorAll<HTMLButtonElement>('.cosense-download').forEach((button) => {
-      button.addEventListener('click', () => {
-        const rows = [...(button.closest('figure')?.querySelectorAll('tr') ?? [])]
-          .map((row) => [...row.querySelectorAll('td')].map((cell) => cell.innerText));
-        const url = URL.createObjectURL(new Blob(['\ufeff', toCsv(rows)], { type: 'text/csv;charset=utf-8' }));
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `${button.dataset.name?.replace(/\.csv$/i, '') || 'table'}.csv`;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      });
-    });
-  </script>
+  <script src="../lib/client/cards.ts"></script>
+  <script src="../lib/client/note-page.ts"></script>
 </Shell>
 
 <style>

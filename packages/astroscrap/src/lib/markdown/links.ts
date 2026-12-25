@@ -1,12 +1,11 @@
-import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import type { RemarkPlugin } from "@astrojs/markdown-remark";
 import type { Definition, Html, Link, LinkReference, Paragraph, Root, Text } from "mdast";
 import { CircleAlert, Info, Lightbulb, ShieldAlert, TriangleAlert, type IconNode } from "lucide";
 import { EXIT, SKIP, visit } from "unist-util-visit";
-import { parseNoteFrontmatter } from "./frontmatter";
+import { readNoteMetaMap } from "../notes/frontmatter";
 import { youTubeVideoId, videoFile } from "./video";
-import { normalizeBase } from "./paths";
+import { normalizeBase } from "../config/paths";
 
 export interface NotePreview {
   excerpt?: string;
@@ -233,39 +232,6 @@ function extractNotePreview(tree: Root): NotePreview {
   return preview;
 }
 
-function readNoteMeta(
-  root?: string,
-  baseDir = "./scraps",
-): {
-  noteIds: Map<string, string>;
-  slugsById: Map<string, string>;
-} {
-  const scraps = resolve(root ?? process.cwd(), baseDir);
-  const noteIds = new Map<string, string>();
-  const slugsById = new Map<string, string>();
-  const titles: [string, string][] = [];
-
-  for (const name of readdirSync(scraps)) {
-    if (!/\.(md|sb|scb)$/.test(name)) continue;
-    const id = name.replace(/\.(md|sb|scb)$/, "");
-    noteIds.set(id.toLowerCase(), id);
-    if (!name.endsWith(".md")) continue;
-
-    const { title, slug } = parseNoteFrontmatter(readFileSync(resolve(scraps, name), "utf8"));
-    if (slug) {
-      const normalized = slug.trim().replace(/^\/+|\/+$/g, "");
-      if (normalized) slugsById.set(id, normalized);
-    }
-    if (title) titles.push([title.toLowerCase(), id]);
-  }
-
-  for (const [titleKey, id] of titles) {
-    if (!noteIds.has(titleKey)) noteIds.set(titleKey, id);
-  }
-
-  return { noteIds, slugsById };
-}
-
 export interface RemarkNoteLinksOptions {
   root?: string;
   baseDir?: string;
@@ -276,7 +242,9 @@ export interface RemarkNoteLinksOptions {
 
 const remarkNoteLinks: RemarkPlugin<[RemarkNoteLinksOptions?]> = (options = {}) => {
   return (tree, file) => {
-    const { noteIds, slugsById } = readNoteMeta(options.root, options.baseDir);
+    const { noteIds, slugsById } = readNoteMetaMap(
+      resolve(options.root ?? process.cwd(), options.baseDir ?? "./scraps"),
+    );
     const base = normalizeBase(options.base ?? "/");
 
     transformAlerts(tree);

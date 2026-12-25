@@ -1,18 +1,22 @@
 // oxlint-disable-next-line typescript/triple-slash-reference -- loads the virtual module declaration for consumers.
-/// <reference path="./lib/virtual-config.d.ts" />
+/// <reference path="./lib/config/virtual-config.d.ts" />
 
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { AstroIntegration } from "astro";
+import {
+  createVirtualConfigPlugin,
+  noteSlug,
+  noteUrl,
+  resolveOptions,
+  type ScrapOptions,
+} from "./lib/config";
 import { markdownConfig } from "./lib/markdown";
-import { noteSlug, noteUrl } from "./lib/paths";
-import { resolveOptions, type ScrapOptions } from "./lib/options";
-import { copyGeneratedThumbnails } from "./lib/thumbnails";
-import { createVirtualConfigPlugin } from "./lib/virtual-config";
+import { copyGeneratedThumbnails } from "./lib/notes";
 
 export { scrapLoader } from "./loader";
 export type { ScrapParser, ScrapRenderContext, ScrapRenderResult } from "./parser-types";
-export type { HeaderItem, ScrapOptions } from "./lib/options";
+export type { HeaderItem, ScrapOptions } from "./lib/config";
 
 const PAGES = [
   ["/", "index.astro"],

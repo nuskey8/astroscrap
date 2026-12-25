@@ -33,7 +33,7 @@ vi.mock("node:https", async () => {
   };
 });
 
-import { fetchOpenGraph } from "../src/lib/open-graph";
+import { fetchOpenGraph } from "../src/lib/markdown";
 
 test("fetches public HTML using the validated address and reads metadata before a large body", async () => {
   expect(await fetchOpenGraph(new URL("https://example.com/"))).toEqual({ title: "Example" });

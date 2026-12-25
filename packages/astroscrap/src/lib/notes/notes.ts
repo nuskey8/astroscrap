@@ -1,5 +1,5 @@
 import { getCollection } from "astro:content";
-import { normalizeCustomSlug, noteTitle } from "./paths";
+import { normalizeCustomSlug, noteTitle } from "../config/paths";
 import { isNoteVisibility } from "./visibility";
 
 export async function getNotes() {

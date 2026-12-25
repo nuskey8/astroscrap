@@ -1,6 +1,6 @@
 import { isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { NoteMeta } from "./visibility";
+import type { NoteMeta } from "../notes/visibility";
 
 interface NoteEntryLike {
   id: string;

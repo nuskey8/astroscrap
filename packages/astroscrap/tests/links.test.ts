@@ -3,8 +3,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { unified } from "@astrojs/markdown-remark";
 import { expect, test } from "vite-plus/test";
-import remarkNoteLinks from "../src/lib/links";
-import { noteSlug, noteUrl } from "../src/lib/paths";
+import { remarkNoteLinks } from "../src/lib/markdown";
+import { noteSlug, noteUrl } from "../src/lib/config";
 
 const root = createNotesDirectory();
 

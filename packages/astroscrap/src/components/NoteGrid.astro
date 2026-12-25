@@ -16,6 +16,17 @@ const { related = false, 'aria-label': label } = Astro.props;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--astroscrap-tile-width)), 1fr));
     gap: var(--astroscrap-spacing-md);
   }
-  @media (min-width: 800px) { .related { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-  @media (max-width: 640px) { .note-grid { --astroscrap-tile-width: 140px; gap: 10px; } }
+
+  @media (min-width: 800px) {
+    .related {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 640px) {
+    .note-grid {
+      --astroscrap-tile-width: 140px;
+      gap: 10px;
+    }
+  }
 </style>

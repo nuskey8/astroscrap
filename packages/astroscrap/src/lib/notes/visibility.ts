@@ -37,3 +37,15 @@ export function isSearchableNote(note: NoteLike, development: boolean): boolean 
 export function isPinnedNote(note: NoteLike): boolean {
   return note.data.pinned === true && isPublicNote(note);
 }
+
+export type NoteCardStatus = "private" | "unlisted" | "pinned";
+
+export function getNoteCardStatus(
+  note: NoteLike,
+  development: boolean,
+): NoteCardStatus | undefined {
+  if (development && note.data.visibility === "private") return "private";
+  if (development && note.data.visibility === "unlisted") return "unlisted";
+  if (isPinnedNote(note)) return "pinned";
+  return undefined;
+}

@@ -73,3 +73,6 @@ created: 2026-01-01
 updated: 2026-06-15
 ---
 ```
+
+> [!NOTE]
+> When deploying with GitHub Actions, set `fetch-depth: 0` on `actions/checkout` so Git commit history is available for `Created` and `Updated` timestamps.

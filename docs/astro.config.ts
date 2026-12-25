@@ -20,7 +20,7 @@ export default defineConfig({
             type: "brand",
             brand: "siGithub",
             label: "GitHub",
-            url: "https://github.com/nuskey8",
+            url: "https://github.com/nuskey8/astroscrap",
           },
         ],
       },

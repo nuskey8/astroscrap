@@ -6,11 +6,10 @@ import { getFileTimestamps } from "../lib/note-dates";
 import { parseDateValue } from "../lib/note-sort";
 import { normalizeBase, notePageUrl, noteTitle } from "../lib/paths";
 import { buildRelatedNotes } from "../lib/related";
+import { resolveExternalThumbnail, THUMBNAIL_WIDTH } from "../lib/thumbnails";
 import { videoFile } from "../lib/video";
 import { isPinnedNote, isPublicNote } from "../lib/visibility";
 import type { NotePreview } from "../parser-types";
-
-const THUMBNAIL_WIDTH = 400;
 
 const rasterAssets = import.meta.glob<ImageMetadata>(
   ["/**/*.{avif,jpeg,jpg,png,webp}", "!/node_modules/**", "!/dist/**", "!/public/**"],
@@ -78,6 +77,11 @@ export async function GET({ url }: { url: URL }) {
           } catch {
             src = "";
           }
+        } else if (import.meta.env.PROD && /^https?:\/\//i.test(src)) {
+          const optimized = await resolveExternalThumbnail(src, base);
+          src = optimized.src;
+          width = optimized.width;
+          height = optimized.height;
         }
         if (src) thumbnail = { src, alt: image.alt, width, height };
       }

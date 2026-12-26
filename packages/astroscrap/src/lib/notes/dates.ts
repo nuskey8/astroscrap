@@ -26,7 +26,7 @@ function loadGitTimestamps(cwd: string): GitRepoTimestamps | null {
     const files = new Map<string, FileTimestamps>();
     const output = execFileSync(
       "git",
-      ["log", "--format=%x1e%ct", "--name-only", "--diff-filter=AMCR", "--no-merges"],
+      ["log", "-z", "--format=%x00%ct", "--name-only", "--diff-filter=AMCR", "--no-merges"],
       {
         cwd: root,
         encoding: "utf8",
@@ -34,13 +34,14 @@ function loadGitTimestamps(cwd: string): GitRepoTimestamps | null {
         stdio: ["ignore", "pipe", "ignore"],
       },
     );
-    for (const commit of output.split("\x1e")) {
-      const lines = commit.trim().split(/\r?\n/);
-      const seconds = Number(lines[0]);
+    // Git separates commits with two NULs and prefixes the first path with a newline.
+    for (const commit of output.slice(1).split("\0\0")) {
+      const [timestamp, ...paths] = commit.split("\0");
+      const seconds = Number(timestamp);
       if (!Number.isFinite(seconds) || seconds <= 0) continue;
       const ms = seconds * 1000;
-      for (let i = 1; i < lines.length; i++) {
-        const file = lines[i].trim();
+      for (let i = 0; i < paths.length; i++) {
+        const file = i === 0 ? paths[i].replace(/^\n/, "") : paths[i];
         if (!file) continue;
         const current = files.get(file);
         if (!current) {

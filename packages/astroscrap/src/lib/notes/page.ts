@@ -8,6 +8,11 @@ export function assertUniqueNoteSlugs(
 ): void {
   const seen = new Map<string, string>();
   const register = (slug: string, id: string) => {
+    if (/[#?]/.test(slug)) {
+      console.warn(
+        `Scrap "${id}" has a URL slug "${slug}" containing "#" or "?". Set a frontmatter slug without these characters.`,
+      );
+    }
     const key = slug.toLowerCase();
     const previous = seen.get(key);
     if (previous && previous !== id) {

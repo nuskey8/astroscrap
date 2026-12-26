@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { assertUniqueNoteSlugs, buildRelatedNoteProps, buildRelatedNotes } from "../src/lib/notes";
 
 test("related page props resolve note entries and group indirect links by hub", () => {
@@ -55,6 +55,26 @@ test("related page props use frontmatter title and slug for indirect hubs", () =
       },
     ],
   });
+});
+
+test("warns only for reserved characters in the effective page slug", () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    assertUniqueNoteSlugs(
+      [
+        { id: "C#" },
+        { id: "FAQ", data: { slug: "why?" } },
+        { id: "F#", data: { slug: "f-sharp" } },
+      ],
+      ["Missing#", "CI/CD"],
+    );
+    expect(warn).toHaveBeenCalledTimes(3);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("C#"));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("why?"));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("Missing#"));
+  } finally {
+    warn.mockRestore();
+  }
 });
 
 test("assertUniqueNoteSlugs rejects colliding custom and missing note slugs", () => {
